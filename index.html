@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SpAce Universe</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #0b0e11; color: white; margin: 0; display: flex; height: 100vh; overflow: hidden; }
+        .sidebar { width: 260px; background: #161b22; border-right: 1px solid #30363d; display: flex; flex-direction: column; padding: 20px 0; }
+        .sidebar-item { padding: 15px 25px; cursor: pointer; transition: 0.2s; font-weight: bold; color: #8b949e; position: relative; }
+        .sidebar-item:hover, .sidebar-item.active { background: #21262d; color: white; }
+        .sidebar-item.active { border-left: 4px solid #4e95ff; }
+        .main-content { flex: 1; padding: 40px; display: flex; justify-content: center; overflow-y: auto; }
+        .tab-content { display: none; width: 100%; max-width: 700px; }
+        .tab-content.active { display: block; }
+        .card { background: #1c2128; padding: 25px; border-radius: 15px; border: 1px solid #30363d; margin-bottom: 20px; text-align: center; }
+        input { background: #0d1117; border: 1px solid #30363d; color: white; padding: 12px; border-radius: 8px; width: 100%; margin-bottom: 10px; outline: none; }
+        button { background: #238636; color: white; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        #chat-box, #private-box, #requests-list, #friends-list { height: 300px; overflow-y: auto; background: #0d1117; border-radius: 10px; padding: 15px; border: 1px solid #30363d; text-align: left; }
+        .msg { background: #21262d; padding: 10px; border-radius: 10px; margin-bottom: 10px; border-left: 3px solid #4e95ff; }
+        .friend-card { display: flex; align-items: center; gap: 15px; padding: 10px; background: #21262d; border-radius: 10px; margin-bottom: 10px; cursor: pointer; }
+        .friend-card img { width: 40px; height: 40px; border-radius: 50%; }
+        .emoji-bar { margin-bottom: 10px; text-align: left; }
+        .emoji-btn { cursor: pointer; font-size: 20px; margin-right: 5px; }
+        #profile-modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #1c2128; border: 1px solid #4e95ff; padding: 30px; border-radius: 20px; z-index: 1000; text-align: center; }
+        .notif-dot { width: 8px; height: 8px; background: #ff4757; border-radius: 50%; position: absolute; right: 15px; top: 22px; display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2 style="text-align: center; color: #4e95ff;">SpAce</h2>
+        <div class="sidebar-item active" onclick="openTab('profile')">👤  Профиль</div>
+        <div class="sidebar-item" onclick="openTab('friends')">👥  Друзья</div>
+        <div class="sidebar-item" onclick="openTab('chats')">💬  Общий чат</div>
+        <div class="sidebar-item" onclick="openTab('requests')">📩  Заявки <span id="req-dot" class="notif-dot"></span></div>
+        <div class="sidebar-item" onclick="openTab('search')">🔍 Поиск</div>
+    </div>
+
+    <div class="main-content">
+        <div id="profile" class="tab-content active">
+            <div class="card">
+                <img id="my-avatar-img" src="https://cdn-icons-png.flaticon.com/512/149/149071.png" style="width:100px; height:100px; border-radius:50%; border:3px solid #4e95ff; object-fit: cover;">
+                <h3>Настройки профиля</h3>
+                <input type="text" id="avatarInput" placeholder="Ссылка на фото..." onchange="updateAvatar()">
+                <input type="text" id="userName" placeholder="Твой ник..." oninput="updateProfile()">
+                <div style="display:flex; gap:10px"><input type="text" id="customIdInput" placeholder="Придумай ID..."><button onclick="changeMyId()">Сменить</button></div>
+            </div>
+        </div>
+
+        <div id="friends" class="tab-content">
+            <div class="card">
+                <h3>Твои друзья</h3>
+<div id="friends-list"></div>
+            </div>
+        </div>
+
+        <div id="pms" class="tab-content">
+            <div class="card">
+                <h3 id="chat-with-title">Личные сообщения</h3>
+                <div id="private-box"></div>
+                <div class="emoji-bar">
+                    <span class="emoji-btn" onclick="addEmoji('😊 ')">😊 </span>
+                    <span class="emoji-btn" onclick="addEmoji('😂 ')">😂 </span>
+                    <span class="emoji-btn" onclick="addEmoji('🔥 ')">🔥 </span>
+                    <span class="emoji-btn" onclick="addEmoji('❤️ ')">❤️ </span>
+                    <span class="emoji-btn" onclick="addEmoji('👍')">👍</span>
+                </div>
+                <div style="display:flex; gap:10px">
+                    <input type="text" id="pmInput" placeholder="Сообщение...">
+                    <input type="file" id="fileInput" style="display:none" onchange="sendFile()">
+                    <button onclick="document.getElementById('fileInput').click()" style="background:#30363d">📎 </button>
+                    <button onclick="sendPM()">></button>
+                </div>
+                <input type="hidden" id="targetId">
+            </div>
+        </div>
+
+        <div id="chats" class="tab-content"><div class="card"><h3>Общий чат</h3><div id="chat-box"></div><input type="text" id="msgInput"><button onclick="send()">></button></div></div>
+        <div id="requests" class="tab-content"><div class="card"><h3>Заявки</h3><div id="requests-list"></div></div></div>
+        <div id="search" class="tab-content"><div class="card"><h3>Поиск</h3><input type="text" id="searchCustomId"><button onclick="searchFriend()">Найти</button><div id="search-result"></div></div></div>
+    </div>
+
+    <div id="profile-modal">
+        <img id="view-avatar" src="" style="width:80px; height:80px; border-radius:50%">
+        <h2 id="view-name"></h2>
+        <button id="add-btn">Добавить в друзья</button>
+        <button onclick="document.getElementById('profile-modal').style.display='none'">Закрыть</button>
+    </div>
+
+    <script>
+        const socket = io("http://localhost:5000");
+
+        function openTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            if(tabId === 'requests') document.getElementById('req-dot').style.display = 'none';
+        }
+
+        function updateAvatar() { socket.emit('set_avatar', document.getElementById('avatarInput').value); }
+        socket.on('avatar_updated', url => { document.getElementById('my-avatar-img').src = url; localStorage.setItem('space-avatar', url); });
+        function updateProfile() { localStorage.setItem('space-name', document.getElementById('userName').value); socket.emit('register_name', document.getElementById('userName').value); }
+        function changeMyId() { socket.emit('set_custom_id', document.getElementById('customIdInput').value); }
+
+        // ДРУЗЬЯ
+        socket.on('update_friends_list', friends => {
+            const list = document.getElementById('friends-list');
+            list.innerHTML = friends.length ? '' : 'У тебя пока нет друзей...';
+            friends.forEach(f => {
+                list.innerHTML += `<div class="friend-card" onclick="startPrivate('${f.id}', '${f.name}')">
+                    <img src="${f.avatar}">
+                    <span><b>${f.name}</b></span>
+                </div>`;
+            });
+        });
+
+        function startPrivate(id, name) {
+            document.getElementById('targetId').value = id;
+            document.getElementById('chat-with-title').innerText = `Чат с ${name}`;
+            openTab('pms');
+        }
+
+        function addEmoji(e) { document.getElementById('pmInput').value += e; }
+
+        function sendFile() {
+const file = document.getElementById('fileInput').files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                socket.emit('private_message', { 
+                    to: document.getElementById('targetId').value, 
+                    fromName: document.getElementById('userName').value,
+                    file: e.target.result, 
+                    fileName: file.name 
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function sendPM() {
+            const input = document.getElementById('pmInput');
+            if(input.value.trim()) {
+                socket.emit('private_message', { 
+                    to: document.getElementById('targetId').value, 
+                    text: input.value, 
+                    fromName: document.getElementById('userName').value 
+                });
+                input.value = '';
+            }
+        }
+
+        socket.on('receive_private', d => {
+            const box = document.getElementById('private-box');
+            let content = d.text ? d.text : `<a href="${d.file}" download="${d.fileName}" style="color:#4e95ff">📁  ${d.fileName}</a>`;
+            if (d.file && d.file.startsWith('data:image')) {
+                content = `<img src="${d.file}" style="max-width:200px; border-radius:10px; display:block; margin-top:5px"><br>` + content;
+            }
+            box.innerHTML += `<div class="msg"><b>${d.fromName}:</b> ${content}</div>`;
+            box.scrollTop = box.scrollHeight;
+        });
+
+        // ОБЩИЕ ФУНКЦИИ (ПОИСК, ЗАЯВКИ)
+        function searchFriend() { socket.emit('find_by_custom_id', document.getElementById('searchCustomId').value); }
+        socket.on('search_result', u => {
+            const res = document.getElementById('search-result');
+            if(u) res.innerHTML = `<div class="card" onclick="showUser('${u.id}','${u.name}')">👤  ${u.name}</div>`;
+            else res.innerHTML = '❌ Нет';
+        });
+        function showUser(id, name) {
+            document.getElementById('profile-modal').style.display = 'block';
+            document.getElementById('view-name').innerText = name;
+            document.getElementById('add-btn').onclick = () => socket.emit('send_friend_request', id);
+        }
+        socket.on('new_request', d => {
+            document.getElementById('req-dot').style.display = 'block';
+            document.getElementById('requests-list').innerHTML += `<div class="msg">${d.fromName} <button onclick="socket.emit('accept_request','${d.fromId}')">Принять</button></div>`;
+        });
+
+        window.onload = () => {
+            document.getElementById('userName').value = localStorage.getItem('space-name') || '';
+            const sav = localStorage.getItem('space-avatar');
+            if(sav) { document.getElementById('my-avatar-img').src = sav; socket.emit('set_avatar', sav); }
+            socket.emit('register_name', document.getElementById('userName').value);
+        };
+    </script>
+</body>
+</html>
